@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taylor Series Visualizer</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #0a0a1a 100%);
+            background-size: 200% 200%;
+            animation: gradientShift 20s ease infinite;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        h1 {
+            font-size: clamp(1.2rem, 4vw, 1.8rem);
+            text-align: center;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(90deg, #00d4ff, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .formula-box {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
+            padding: 0.8rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            min-height: 3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: auto;
+        }
+
+        .formula-box .katex {
+            font-size: clamp(0.8rem, 2.5vw, 1.1rem);
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+        }
+
+        label {
+            font-size: 0.9rem;
+            color: #aaa;
+            min-width: 80px;
+        }
+
+        select {
+            flex: 1;
+            padding: 0.5rem;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(30, 30, 50, 0.8);
+            color: #e0e0e0;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #00d4ff 0%, #ff00ff 100%);
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            border: none;
+        }
+
+        .value-display {
+            min-width: 40px;
+            text-align: center;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            padding: 0.6rem 1rem;
+            border-radius: 6px;
+            border: none;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-width: 100px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d4ff, #0080ff);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary.active {
+            background: rgba(255, 0, 255, 0.3);
+            border-color: #ff00ff;
+        }
+
+        .checkbox-row {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .checkbox-label input {
+            width: 16px;
+            height: 16px;
+            accent-color: #00d4ff;
+        }
+
+        .legend {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            font-size: 0.8rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+        }
+
+        .info-panel {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
+            padding: 0.8rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.85rem;
+        }
+
+        .info-panel p {
+            margin: 0.3rem 0;
+            color: #aaa;
+        }
+
+        .info-panel span {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 0.5rem;
+            }
+
+            .controls {
+                padding: 0.8rem;
+            }
+
+            .control-row {
+                gap: 0.5rem;
+            }
+
+            label {
+                min-width: 60px;
+                font-size: 0.8rem;
+            }
+        }
+
+        @media (max-aspect-ratio: 9/16) {
+            .canvas-container {
+                aspect-ratio: 1/1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Taylor Series Visualizer</h1>
+
+    <div class="container">
+        <div class="canvas-container">
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="formula-box" id="formula"></div>
+
+        <div class="controls">
+            <div class="control-row">
+                <label>Function</label>
+                <select id="functionSelect">
+                    <option value="sin">sin(x)</option>
+                    <option value="cos">cos(x)</option>
+                    <option value="exp">e^x</option>
+                    <option value="ln">ln(1+x)</option>
+                    <option value="geo">1/(1-x)</option>
+                    <option value="arctan">arctan(x)</option>
+                </select>
+            </div>
+
+            <div class="control-row">
+                <label>Terms (n)</label>
+                <input type="range" id="termsSlider" min="1" max="20" value="3">
+                <span class="value-display" id="termsValue">3</span>
+            </div>
+
+            <div class="control-row">
+                <label>Center (a)</label>
+                <input type="range" id="centerSlider" min="-3" max="3" step="0.5" value="0">
+                <span class="value-display" id="centerValue">0</span>
+            </div>
+
+            <div class="button-row">
+                <button class="btn-primary" id="animateBtn">Animate</button>
+                <button class="btn-secondary" id="showTermsBtn">Show Terms</button>
+            </div>
+
+            <div class="checkbox-row">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="showError">
+                    Show Error
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="showConvergence">
+                    Convergence
+                </label>
+            </div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffffff;"></div>
+                <span>f(x)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #00d4ff;"></div>
+                <span>T_n(x)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff6b6b;"></div>
+                <span>Error</span>
+            </div>
+        </div>
+
+        <div class="info-panel" id="infoPanel">
+            <p>Expansion center: a = <span id="centerInfo">0</span></p>
+            <p>Convergence radius: <span id="convergenceInfo">-</span></p>
+        </div>
+    </div>
+
+    <script>
+        // ==================== Configuration ====================
+        const CONFIG = {
+            xMin: -6,
+            xMax: 6,
+            yMin: -3,
+            yMax: 3,
+            gridStep: 1,
+            lineWidth: 2.5,
+            originalColor: '#ffffff',
+            approximationColor: '#00d4ff',
+            errorColor: '#ff6b6b',
+            termColors: [
+                '#00d4ff', '#ff00ff', '#ffff00', '#00ff00',
+                '#ff6600', '#ff0066', '#66ff00', '#00ffff',
+                '#ff66ff', '#66ffff', '#ffff66', '#ff6666'
+            ]
+        };
+
+        // ==================== DOM Elements ====================
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const formulaEl = document.getElementById('formula');
+        const functionSelect = document.getElementById('functionSelect');
+        const termsSlider = document.getElementById('termsSlider');
+        const termsValue = document.getElementById('termsValue');
+        const centerSlider = document.getElementById('centerSlider');
+        const centerValue = document.getElementById('centerValue');
+        const animateBtn = document.getElementById('animateBtn');
+        const showTermsBtn = document.getElementById('showTermsBtn');
+        const showErrorCb = document.getElementById('showError');
+        const showConvergenceCb = document.getElementById('showConvergence');
+        const centerInfo = document.getElementById('centerInfo');
+        const convergenceInfo = document.getElementById('convergenceInfo');
+
+        // ==================== State ====================
+        let state = {
+            func: 'sin',
+            n: 3,
+            center: 0,
+            showTerms: false,
+            showError: false,
+            showConvergence: false,
+            animating: false,
+            animationFrame: null
+        };
+
+        // ==================== Math Functions ====================
+        function factorial(n) {
+            if (n <= 1) return 1;
+            let result = 1;
+            for (let i = 2; i <= n; i++) result *= i;
+            return result;
+        }
+
+        // Original functions
+        const originalFunctions = {
+            sin: x => Math.sin(x),
+            cos: x => Math.cos(x),
+            exp: x => Math.exp(x),
+            ln: x => Math.log(1 + x),
+            geo: x => 1 / (1 - x),
+            arctan: x => Math.atan(x)
+        };
+
+        // Taylor coefficients for each function centered at a
+        const taylorCoefficients = {
+            sin: (n, a) => {
+                const derivatives = [Math.sin, Math.cos, x => -Math.sin(x), x => -Math.cos(x)];
+                return derivatives[n % 4](a) / factorial(n);
+            },
+            cos: (n, a) => {
+                const derivatives = [Math.cos, x => -Math.sin(x), x => -Math.cos(x), Math.sin];
+                return derivatives[n % 4](a) / factorial(n);
+            },
+            exp: (n, a) => Math.exp(a) / factorial(n),
+            ln: (n, a) => {
+                if (a !== 0) {
+                    // General Taylor expansion at a != 0
+                    if (n === 0) return Math.log(1 + a);
+                    let deriv = Math.pow(-1, n + 1) * factorial(n - 1) / Math.pow(1 + a, n);
+                    return deriv / factorial(n);
+                }
+                // Maclaurin series for ln(1+x)
+                if (n === 0) return 0;
+                return Math.pow(-1, n + 1) / n;
+            },
+            geo: (n, a) => {
+                if (a !== 0) {
+                    // General Taylor expansion at a != 0
+                    return factorial(n) / (factorial(n) * Math.pow(1 - a, n + 1));
+                }
+                // Maclaurin series: 1 + x + x^2 + ...
+                return 1;
+            },
+            arctan: (n, a) => {
+                if (a !== 0) {
+                    // Numerical derivative approach for general a
+                    const h = 0.0001;
+                    let deriv = originalFunctions.arctan(a);
+                    for (let i = 0; i < n; i++) {
+                        const f = x => {
+                            let d = deriv;
+                            for (let j = 0; j < i; j++) {
+                                d = (originalFunctions.arctan(x + h) - originalFunctions.arctan(x - h)) / (2 * h);
+                            }
+                            return d;
+                        };
+                        deriv = (f(a + h) - f(a - h)) / (2 * h);
+                    }
+                    return deriv / factorial(n);
+                }
+                // Maclaurin series: x - x^3/3 + x^5/5 - ...
+                if (n % 2 === 0) return 0;
+                return Math.pow(-1, (n - 1) / 2) / n;
+            }
+        };
+
+        // Calculate Taylor approximation
+        function taylorApprox(func, x, n, a) {
+            let sum = 0;
+            for (let k = 0; k <= n; k++) {
+                const coef = taylorCoefficients[func](k, a);
+                sum += coef * Math.pow(x - a, k);
+            }
+            return sum;
+        }
+
+        // Calculate individual term
+        function taylorTerm(func, x, k, a) {
+            const coef = taylorCoefficients[func](k, a);
+            return coef * Math.pow(x - a, k);
+        }
+
+        // Convergence radius
+        const convergenceRadius = {
+            sin: Infinity,
+            cos: Infinity,
+            exp: Infinity,
+            ln: a => a === 0 ? 1 : Math.abs(1 + a),
+            geo: a => Math.abs(1 - a),
+            arctan: a => a === 0 ? 1 : Math.sqrt(1 + a * a)
+        };
+
+        function getConvergenceRadius(func, a) {
+            const r = convergenceRadius[func];
+            return typeof r === 'function' ? r(a) : r;
+        }
+
+        // ==================== Formula Generation ====================
+        function generateFormula(func, n, a) {
+            const funcNames = {
+                sin: '\\sin(x)',
+                cos: '\\cos(x)',
+                exp: 'e^x',
+                ln: '\\ln(1+x)',
+                geo: '\\frac{1}{1-x}',
+                arctan: '\\arctan(x)'
+            };
+
+            let terms = [];
+            const xTerm = a === 0 ? 'x' : `(x${a >= 0 ? '-' : '+'}${Math.abs(a)})`;
+
+            for (let k = 0; k <= n; k++) {
+                const coef = taylorCoefficients[func](k, a);
+                if (Math.abs(coef) < 1e-10) continue;
+
+                let term = '';
+                const sign = coef >= 0 ? '+' : '-';
+                const absCoef = Math.abs(coef);
+
+                // Format coefficient
+                if (k === 0) {
+                    term = coef.toFixed(3).replace(/\.?0+$/, '');
+                } else {
+                    // Check if it's a simple fraction
+                    let coefStr = '';
+                    if (Math.abs(absCoef - 1) < 1e-10) {
+                        coefStr = '';
+                    } else if (Math.abs(absCoef - 1/factorial(k)) < 1e-10) {
+                        coefStr = `\\frac{1}{${factorial(k)}}`;
+                    } else {
+                        coefStr = absCoef.toFixed(3).replace(/\.?0+$/, '');
+                    }
+
+                    // Format x term
+                    let xPart = '';
+                    if (k === 1) {
+                        xPart = xTerm;
+                    } else {
+                        xPart = `${xTerm}^{${k}}`;
+                    }
+
+                    term = coefStr + xPart;
+                }
+
+                if (terms.length === 0) {
+                    terms.push(coef < 0 ? `-${term}` : term);
+                } else {
+                    terms.push(`${sign} ${term.replace(/^-/, '')}`);
+                }
+
+                if (terms.length > 4) {
+                    terms.push('+ \\cdots');
+                    break;
+                }
+            }
+
+            const latex = `${funcNames[func]} \\approx ${terms.join(' ')}`;
+            return latex;
+        }
+
+        // ==================== Canvas Drawing ====================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            draw();
+        }
+
+        function toCanvasX(x) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            return (x - CONFIG.xMin) / (CONFIG.xMax - CONFIG.xMin) * rect.width;
+        }
+
+        function toCanvasY(y) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            return (CONFIG.yMax - y) / (CONFIG.yMax - CONFIG.yMin) * rect.height;
+        }
+
+        function drawGrid() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+
+            // Vertical lines
+            for (let x = Math.ceil(CONFIG.xMin); x <= CONFIG.xMax; x += CONFIG.gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(x), 0);
+                ctx.lineTo(toCanvasX(x), rect.height);
+                ctx.stroke();
+            }
+
+            // Horizontal lines
+            for (let y = Math.ceil(CONFIG.yMin); y <= CONFIG.yMax; y += CONFIG.gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(0, toCanvasY(y));
+                ctx.lineTo(rect.width, toCanvasY(y));
+                ctx.stroke();
+            }
+
+            // Axes
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2;
+
+            // X axis
+            ctx.beginPath();
+            ctx.moveTo(0, toCanvasY(0));
+            ctx.lineTo(rect.width, toCanvasY(0));
+            ctx.stroke();
+
+            // Y axis
+            ctx.beginPath();
+            ctx.moveTo(toCanvasX(0), 0);
+            ctx.lineTo(toCanvasX(0), rect.height);
+            ctx.stroke();
+
+            // Axis labels
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.font = '12px sans-serif';
+            ctx.fillText('x', rect.width - 15, toCanvasY(0) - 5);
+            ctx.fillText('y', toCanvasX(0) + 5, 15);
+        }
+
+        function drawFunction(fn, color, lineWidth = CONFIG.lineWidth) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+
+            let started = false;
+            const step = (CONFIG.xMax - CONFIG.xMin) / rect.width;
+
+            for (let x = CONFIG.xMin; x <= CONFIG.xMax; x += step) {
+                const y = fn(x);
+                if (!isFinite(y) || Math.abs(y) > 100) {
+                    started = false;
+                    continue;
+                }
+                const cx = toCanvasX(x);
+                const cy = toCanvasY(y);
+                if (!started) {
+                    ctx.moveTo(cx, cy);
+                    started = true;
+                } else {
+                    ctx.lineTo(cx, cy);
+                }
+            }
+            ctx.stroke();
+        }
+
+        function drawConvergenceRegion(a, radius) {
+            if (!isFinite(radius)) return;
+
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const leftX = toCanvasX(a - radius);
+            const rightX = toCanvasX(a + radius);
+
+            // Draw semi-transparent region
+            ctx.fillStyle = 'rgba(0, 212, 255, 0.1)';
+            ctx.fillRect(leftX, 0, rightX - leftX, rect.height);
+
+            // Draw boundary lines
+            ctx.strokeStyle = 'rgba(0, 212, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+
+            ctx.beginPath();
+            ctx.moveTo(leftX, 0);
+            ctx.lineTo(leftX, rect.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(rightX, 0);
+            ctx.lineTo(rightX, rect.height);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+        }
+
+        function drawCenter(a) {
+            const cx = toCanvasX(a);
+            const cy = toCanvasY(0);
+
+            ctx.fillStyle = '#ff00ff';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px sans-serif';
+            ctx.fillText(`a=${a}`, cx + 10, cy - 10);
+        }
+
+        function draw() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            drawGrid();
+
+            // Draw convergence region
+            if (state.showConvergence) {
+                const radius = getConvergenceRadius(state.func, state.center);
+                drawConvergenceRegion(state.center, radius);
+            }
+
+            // Draw center point
+            drawCenter(state.center);
+
+            // Draw original function
+            drawFunction(originalFunctions[state.func], CONFIG.originalColor, 3);
+
+            // Draw Taylor approximation
+            if (state.showTerms) {
+                // Draw individual terms with different colors
+                for (let k = 0; k <= state.n; k++) {
+                    const termFn = x => taylorTerm(state.func, x, k, state.center);
+                    const color = CONFIG.termColors[k % CONFIG.termColors.length];
+                    drawFunction(termFn, color, 1.5);
+                }
+            }
+
+            // Draw combined approximation
+            const approxFn = x => taylorApprox(state.func, x, state.n, state.center);
+            drawFunction(approxFn, CONFIG.approximationColor, 2.5);
+
+            // Draw error
+            if (state.showError) {
+                const errorFn = x => Math.abs(originalFunctions[state.func](x) - approxFn(x));
+                drawFunction(errorFn, CONFIG.errorColor, 2);
+            }
+
+            // Update formula
+            updateFormula();
+        }
+
+        function updateFormula() {
+            const latex = generateFormula(state.func, state.n, state.center);
+            katex.render(latex, formulaEl, { displayMode: true, throwOnError: false });
+        }
+
+        function updateInfo() {
+            centerInfo.textContent = state.center;
+            const radius = getConvergenceRadius(state.func, state.center);
+            convergenceInfo.textContent = isFinite(radius) ? radius.toFixed(2) : 'Infinity';
+        }
+
+        // ==================== Animation ====================
+        function startAnimation() {
+            if (state.animating) return;
+
+            state.animating = true;
+            animateBtn.disabled = true;
+            animateBtn.textContent = 'Animating...';
+
+            let currentN = 0;
+            const targetN = state.n;
+
+            function animate() {
+                if (currentN <= targetN) {
+                    state.n = currentN;
+                    termsSlider.value = currentN;
+                    termsValue.textContent = currentN;
+                    draw();
+                    currentN++;
+                    state.animationFrame = setTimeout(animate, 500);
+                } else {
+                    stopAnimation();
+                }
+            }
+
+            animate();
+        }
+
+        function stopAnimation() {
+            state.animating = false;
+            animateBtn.disabled = false;
+            animateBtn.textContent = 'Animate';
+            if (state.animationFrame) {
+                clearTimeout(state.animationFrame);
+                state.animationFrame = null;
+            }
+        }
+
+        // ==================== Event Listeners ====================
+        functionSelect.addEventListener('change', (e) => {
+            state.func = e.target.value;
+            draw();
+            updateInfo();
+        });
+
+        termsSlider.addEventListener('input', (e) => {
+            state.n = parseInt(e.target.value);
+            termsValue.textContent = state.n;
+            draw();
+        });
+
+        centerSlider.addEventListener('input', (e) => {
+            state.center = parseFloat(e.target.value);
+            centerValue.textContent = state.center;
+            draw();
+            updateInfo();
+        });
+
+        animateBtn.addEventListener('click', startAnimation);
+
+        showTermsBtn.addEventListener('click', () => {
+            state.showTerms = !state.showTerms;
+            showTermsBtn.classList.toggle('active', state.showTerms);
+            draw();
+        });
+
+        showErrorCb.addEventListener('change', (e) => {
+            state.showError = e.target.checked;
+            draw();
+        });
+
+        showConvergenceCb.addEventListener('change', (e) => {
+            state.showConvergence = e.target.checked;
+            draw();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==================== Initialization ====================
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            updateInfo();
+        });
+    </script>
+</body>
+</html>
